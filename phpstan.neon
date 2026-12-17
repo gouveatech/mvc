@@ -1,0 +1,16 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+        - examples/quick-start.php
+        - examples/web/src
+        - examples/web/public
+        - scripts
+    bootstrapFiles:
+        - vendor/autoload.php
+    excludePaths:
+        analyse:
+            - examples/quick-start/views/*
+            - examples/web/views/*
+    treatPhpDocTypesAsCertain: false
