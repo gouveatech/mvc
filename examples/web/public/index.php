@@ -17,6 +17,7 @@ use GouveaTech\Mvc\Examples\Web\Component\ButtonComponent;
 use GouveaTech\Mvc\Examples\Web\Component\CardComponent;
 use GouveaTech\Mvc\Examples\Web\Component\FormFieldComponent;
 use GouveaTech\Mvc\Examples\Web\Controller\DemoErrorController;
+use GouveaTech\Mvc\Examples\Web\Controller\DemoNotFoundController;
 use GouveaTech\Mvc\Examples\Web\Controller\HealthController;
 use GouveaTech\Mvc\Examples\Web\Controller\HomeController;
 use GouveaTech\Mvc\Examples\Web\Controller\PageController;
@@ -26,6 +27,9 @@ use GouveaTech\Mvc\Provider\MvcServiceProvider;
 use GouveaTech\Mvc\View\MvcConfiguration;
 
 $application = null;
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
 try {
     require dirname(__DIR__, 2) . '/bootstrap.php';
 
@@ -36,7 +40,7 @@ try {
 
     $httpProvider = new HttpServiceProvider(
         configureRoutes: static function (Router $router, Container $container): void {
-            foreach ([HomeController::class, PageController::class, ProductController::class, HealthController::class, DemoErrorController::class] as $controller) {
+            foreach ([HomeController::class, PageController::class, ProductController::class, HealthController::class, DemoErrorController::class, DemoNotFoundController::class] as $controller) {
                 $container->bind($controller, lifetime: Lifetime::TRANSIENT);
             }
             $router->get('/', new ControllerAction(HomeController::class, 'index'))->name('home');
@@ -47,6 +51,10 @@ try {
             $router->get('/contact', new ControllerAction(PageController::class, 'contact'))->name('contact');
             $router->get('/api/health', new ControllerAction(HealthController::class, 'index'))->name('health');
             $router->get('/demo/error', new ControllerAction(DemoErrorController::class, 'fail'));
+            $router->get('/demo/404/json', new ControllerAction(DemoNotFoundController::class, 'json'));
+            $router->get('/demo/404/empty', new ControllerAction(DemoNotFoundController::class, 'empty'));
+            $router->get('/demo/404/view', new ControllerAction(DemoNotFoundController::class, 'view'));
+            $router->get('/demo/404/text', new ControllerAction(DemoNotFoundController::class, 'text'));
         },
         debug: false,
         reporter: static function (Throwable $failure): void {

@@ -19,7 +19,7 @@ The resolver canonicalizes configured roots and the selected file. A final file 
 - `partial($view, $data)` and `component($name, $properties, $slots)` for registered presentation content.
 - `section()`, `captureSection()`, `sectionContent()`, and `content()` for the active render/layout.
 
-No output helper is a universal sanitizer. `text()` and `attribute()` accept scalar values only. For a URL attribute, pass a relative or HTTP(S) URL to `urlAttribute()`; protocol-relative and unsafe schemes are rejected. `javascriptData()` is not CSS escaping, and there is no CSS escaping helper. PHP has no automatic escaping: escape each untrusted value at the output context.
+No output helper is a universal sanitizer. `text()` and `attribute()` accept scalar values only. For a URL attribute, pass a relative or HTTP(S) URL to `urlAttribute()`; protocol-relative and unsafe schemes are rejected. `javascriptData()` is for an appropriate JavaScript value position, not a raw HTML attribute. For JSON in an attribute, apply both helpers: `<?= $context->attribute($context->javascriptData($value)) ?>`, then read and parse the attribute as JSON. If JSON is inserted as a JavaScript object literal, a `__proto__` property has special object-literal semantics and can set the new object's prototype. Validate untrusted keys or transport JSON as an escaped string. There is no CSS escaping helper. PHP has no automatic escaping: escape each untrusted value at the output context.
 
 ## Partials
 
@@ -27,4 +27,17 @@ No output helper is a universal sanitizer. `text()` and `attribute()` accept sca
 
 ## Errors and trust
 
-Invalid names, unsafe paths, missing files, invalid render data, unknown components, output-buffer violations, and rendering failures have specific exception classes. Template execution failures retain the original exception as the previous cause; do not display that cause or filesystem paths to an HTTP client. PHP templates are trusted executable code. The resolver is a path boundary, not a sandbox for untrusted templates.
+Invalid names, unsafe paths, missing files, invalid render data, unknown components, output-buffer violations, and rendering failures have specific exception classes. A missing top-level view or layout is reported as `ViewNotFoundException`. When a template invokes a missing partial, the parent template execution fails with `RenderingException`; the underlying `ViewNotFoundException` is available through `getPrevious()`:
+
+```php
+try {
+    $renderer->render('pages.home');
+} catch (RenderingException $failure) {
+    $cause = $failure->getPrevious();
+    // A nested missing partial has a ViewNotFoundException as its cause.
+}
+```
+
+Other exceptions raised while a template is executing can likewise be wrapped in `RenderingException`, with the original failure retained as the previous cause. Failures that are already `RenderingException` may propagate directly. Do not display causes or filesystem paths to an HTTP client. PHP templates are trusted executable code. The resolver is a path boundary, not a sandbox for untrusted templates.
+
+A view cannot also be its own layout when their logical names are textually identical. That check compares names, not canonical file paths; on case-insensitive filesystems, different names that resolve to the same file can render it twice.

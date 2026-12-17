@@ -19,7 +19,7 @@ HTTP resolves the route's configured controller through Core. A controller calls
 
 The provider registers immutable configuration, path resolver, component registry, escaper, coordinator, renderer, and responder as application instances. Each top-level render creates a `RenderSession`, and each template invocation receives its own `RenderContext`; sections, recursion stacks, and depth are cleared when rendering ends. Templates cannot replace the context by supplying a `context` data key because data is not extracted into local variables.
 
-PHP output buffers are shared by the process rather than isolated per Fiber. A reentrant coordinator permits nested renders in the same execution context and rejects overlapping renders from a different Fiber or the main context. Use one application per process and do not suspend a Fiber while rendering.
+PHP output buffers are shared by the process rather than isolated per Fiber. A reentrant coordinator permits nested renders in the same execution context and rejects overlapping renders from a different Fiber or the main context. Use one application per process and do not suspend a Fiber while rendering. An abandoned suspended Fiber can keep the renderer locked with buffers open; if resumed after another context writes output, that output can enter the render. Cancellation with `Fiber::throw()` cleaned up in the tested cases, but concurrent rendering remains unsupported.
 
 ## Deliberate limits
 

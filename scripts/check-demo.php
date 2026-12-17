@@ -36,10 +36,11 @@ function runCommand(array $command, string $workingDirectory, ?string $stdoutFil
 /**
  * @return array{status: int, headers: list<string>, body: string}|null
  */
-function requestUrl(string $url): ?array
+function requestUrl(string $url, string $method = 'GET'): ?array
 {
     $options = stream_context_create([
         'http' => [
+            'method' => $method,
             'ignore_errors' => true,
             'follow_location' => 0,
             'timeout' => 3,
@@ -156,6 +157,16 @@ try {
     $product = requireResponse(requestUrl($baseUrl . '/products/101'), 'GET /products/101 did not return a response.');
     assertDemo($product['status'] === 200 && str_contains($product['body'], 'Desk Lamp'), 'GET /products/101 failed.');
 
+    $productOne = requireResponse(requestUrl($baseUrl . '/products/1'), 'GET /products/1 did not return a response.');
+    assertDemo($productOne['status'] === 404, 'GET /products/1 must return the product-specific 404 for this catalog.');
+    assertDemo(str_contains($productOne['body'], '<a href="/products" aria-current="page">Products</a>'), 'GET /products/1 did not keep Products active.');
+
+    $missingProduct = requireResponse(requestUrl($baseUrl . '/products/999'), 'GET /products/999 did not return a response.');
+    assertDemo($missingProduct['status'] === 404, 'GET /products/999 must return 404.');
+    assertDemo(str_contains($missingProduct['body'], 'This page is not here.'), 'The missing product did not use the controller-selected 404 view.');
+    assertDemo(str_contains($missingProduct['body'], '<a href="/products" aria-current="page">Products</a>'), 'The missing product did not keep Products active in the navigation.');
+    assertDemo(!str_contains($missingProduct['body'], '<a href="/" aria-current="page">Home</a>'), 'The missing product incorrectly marked Home active.');
+
     $contact = requireResponse(requestUrl($baseUrl . '/contact?name=%3Cscript%3E%22%20onfocus%3D%22x'), 'GET /contact did not return a response.');
     assertDemo($contact['status'] === 200, 'GET /contact failed.');
     assertDemo(str_contains($contact['body'], '&lt;script&gt;&quot; onfocus=&quot;x'), 'Contact input data was not escaped.');
@@ -171,6 +182,39 @@ try {
     assertDemo($notFound['status'] === 404, 'Unknown routes must return 404.');
     assertDemo(str_starts_with(responseHeader($notFound, 'Content-Type') ?? '', 'text/html'), 'The 404 route must return an HTML content type.');
     assertDemo(str_contains($notFound['body'], '/missing-page'), 'The 404 template did not render its escaped path.');
+
+    $notFoundHead = requireResponse(requestUrl($baseUrl . '/missing-page', 'HEAD'), 'HEAD /missing-page did not return a response.');
+    assertDemo($notFoundHead['status'] === 404, 'HEAD /missing-page must return 404.');
+    assertDemo($notFoundHead['body'] === '', 'HEAD /missing-page must not emit a body.');
+    assertDemo(responseHeader($notFoundHead, 'Content-Length') === responseHeader($notFound, 'Content-Length'), 'HEAD /missing-page must retain the configured page content length.');
+
+    $jsonNotFound = requireResponse(requestUrl($baseUrl . '/demo/404/json'), 'The controller JSON 404 did not return a response.');
+    assertDemo($jsonNotFound['status'] === 404, 'The controller JSON 404 status changed.');
+    assertDemo($jsonNotFound['body'] === '{"error":"demo_resource_not_found"}', 'The controller JSON 404 body changed.');
+    assertDemo(str_starts_with(responseHeader($jsonNotFound, 'Content-Type') ?? '', 'application/json'), 'The controller JSON 404 content type changed.');
+    assertDemo(responseHeader($jsonNotFound, 'Cache-Control') === 'no-store', 'The controller JSON 404 Cache-Control header changed.');
+    assertDemo(responseHeader($jsonNotFound, 'X-Request-Id') === 'demo-json-404', 'The controller JSON 404 request ID changed.');
+
+    $jsonNotFoundHead = requireResponse(requestUrl($baseUrl . '/demo/404/json', 'HEAD'), 'HEAD controller JSON 404 did not return a response.');
+    assertDemo($jsonNotFoundHead['status'] === 404 && $jsonNotFoundHead['body'] === '', 'HEAD controller JSON 404 must keep status and omit its body.');
+    assertDemo(responseHeader($jsonNotFoundHead, 'Content-Length') === responseHeader($jsonNotFound, 'Content-Length'), 'HEAD controller JSON 404 must preserve its content length.');
+    assertDemo(responseHeader($jsonNotFoundHead, 'X-Request-Id') === 'demo-json-404', 'HEAD controller JSON 404 lost its request ID.');
+
+    $emptyNotFound = requireResponse(requestUrl($baseUrl . '/demo/404/empty'), 'The controller empty 404 did not return a response.');
+    assertDemo($emptyNotFound['status'] === 404 && $emptyNotFound['body'] === '', 'The controller empty 404 must remain empty.');
+    assertDemo(responseHeader($emptyNotFound, 'X-Request-Id') === 'demo-empty-404', 'The controller empty 404 lost its request ID.');
+
+    $viewNotFound = requireResponse(requestUrl($baseUrl . '/demo/404/view'), 'The controller view 404 did not return a response.');
+    assertDemo($viewNotFound['status'] === 404, 'The controller view 404 status changed.');
+    assertDemo(str_contains($viewNotFound['body'], "This page was selected by its controller."), 'The selected controller view was replaced.');
+    assertDemo(str_contains($viewNotFound['body'], '<a href="/about" aria-current="page">About</a>'), 'The selected controller view lost its application navigation context.');
+    assertDemo(responseHeader($viewNotFound, 'X-Request-Id') === 'demo-view-404', 'The controller view 404 lost its request ID.');
+
+    $textNotFound = requireResponse(requestUrl($baseUrl . '/demo/404/text'), 'The controller text 404 did not return a response.');
+    assertDemo($textNotFound['status'] === 404, 'The controller text 404 status changed.');
+    assertDemo($textNotFound['body'] === 'This controller owns this text 404.', 'The controller text 404 body was replaced.');
+    assertDemo(str_starts_with(responseHeader($textNotFound, 'Content-Type') ?? '', 'text/plain'), 'The controller text 404 content type changed.');
+    assertDemo(responseHeader($textNotFound, 'X-Request-Id') === 'demo-text-404', 'The controller text 404 lost its request ID.');
 
     $failure = requireResponse(requestUrl($baseUrl . '/demo/error'), 'The synthetic exception did not return a response.');
     assertDemo($failure['status'] === 500, 'The synthetic exception must return 500.');
@@ -188,4 +232,4 @@ try {
     @unlink($stderrLog);
 }
 
-fwrite(STDOUT, "PASS: executable Quick Start and real SAPI routes, controllers, layout, components, escaping, JSON, 404, and safe 500.\n");
+fwrite(STDOUT, "PASS: executable Quick Start and real SAPI routes, controller-owned 404 variants, HEAD semantics, layout, components, escaping, JSON, and safe 500.\n");

@@ -8,13 +8,43 @@ PHP files in configured view roots execute as application code. Keep those roots
 
 ## Escaping by output context
 
-Use `$context->text()` for HTML text and `$context->attribute()` for a quoted attribute. Use `$context->urlAttribute()` only for URL-valued attributes; it permits relative and HTTP(S) URLs and rejects unsafe schemes, protocol-relative URLs, control characters, backslashes, malformed percent escapes, and credentials. Use `$context->javascriptData()` to JSON-encode data in a JavaScript value position. Neither helper handles CSS, JavaScript source code, or arbitrary HTML markup.
+Use `$context->text()` for HTML text and `$context->attribute()` for a quoted attribute. Use `$context->urlAttribute()` only for URL-valued attributes; it permits relative and HTTP(S) URLs and rejects unsafe schemes, protocol-relative URLs, control characters, backslashes, malformed percent escapes, and credentials.
+
+`$context->javascriptData()` encodes a value for an appropriate JavaScript value position, for example inside a `<script>` element:
+
+```php
+<script>
+const pageData = <?= $context->javascriptData($pageData) ?>;
+</script>
+```
+
+Do not put its output directly in an HTML attribute. If an attribute must carry JSON, escape the JSON string for the attribute as well, then parse the dataset value:
+
+```php
+<div id="page" data-config="<?= $context->attribute($context->javascriptData($pageData)) ?>"></div>
+```
+
+```js
+const pageData = JSON.parse(document.querySelector('#page').dataset.config);
+```
+
+When the encoded JSON is interpreted as a JavaScript object literal, a `__proto__` property has special object-literal semantics and may set the object's prototype. Validate untrusted object keys or keep JSON as a string and parse it. This helper is not a sanitizer for arbitrary JavaScript, HTML attributes, CSS, or markup.
 
 MVC does not auto-escape template expressions. `content()`, captured sections, component return values, and slots are trusted rendered markup. Escape untrusted content before it enters those values. Do not treat HTML sanitization as part of this package.
 
 ## Output buffers and concurrency
 
-The renderer captures output with nested buffers and rejects detectable imbalance or early closure. Trusted template code can still call buffer functions repeatedly and close buffers it does not own; do not allow templates to do that. PHP output buffers are shared across Fibers, so the renderer rejects overlapping work from different execution contexts. A Fiber must not suspend while rendering.
+Templates must not manipulate output buffers directly. Detection depends on changes observable in the buffer stack: `ob_clean()` can discard captured content without changing the level, and a template can hide a close by reopening a buffer. PHP's rules for non-removable buffers also limit what cleanup is possible. Do not rely on universal detection or containment of buffer tampering.
+
+PHP output buffers are process-global. The renderer rejects overlapping work from different execution contexts, but it is not safe for concurrent rendering. Templates must not suspend Fibers. If a rendering Fiber is suspended and abandoned, the renderer can remain locked and its buffers can remain open; output written by another context may contaminate the render if the Fiber is later resumed. In the cancellation cases tested, `Fiber::throw()` unwinds the render and allows cleanup, but this does not make interleaved rendering supported.
+
+## Configured not-found view
+
+The configured `notFoundView` recognizes the HTTP router's current default response by its 404 status, exact `text/plain; charset=utf-8` content type, and `Not Found` body (or the corresponding empty `HEAD` body and length). HTTP 0.1.0 has no explicit route-miss marker. A controller that deliberately returns that exact signature is indistinguishable and can receive the configured view. A future HTTP contract could expose an explicit route-miss signal; MVC does not add one.
+
+The configured view name is not resolved at application boot. If it does not exist, handling a route miss raises a rendering failure and HTTP returns its generic 500 response. Configure and verify the view as part of application setup.
+
+The web example sets `display_errors=0` in its own entry point and logs failures through its local error handler. This is local to the example request; configure production PHP error display and private logging in the application rather than changing global PHP or XAMPP settings.
 
 ## HTTP boundary
 

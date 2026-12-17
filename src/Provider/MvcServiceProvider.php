@@ -87,7 +87,7 @@ final class MvcServiceProvider implements ServiceProvider
             if (!$queue instanceof MiddlewareQueue) {
                 throw new RuntimeException('The public HTTP middleware queue is not registered.');
             }
-            $queue->append([new NotFoundViewMiddleware($responder, $this->configuration->notFoundView)]);
+            $queue->append([new NotFoundViewMiddleware($responder, $responses, $this->configuration->notFoundView)]);
         }
 
         $this->registered = true;
