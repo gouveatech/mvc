@@ -30,9 +30,10 @@ final class NotFoundViewMiddleware implements MiddlewareInterface
         }
 
         $head = $request->getMethod() === 'HEAD';
+        $body = $response->getBody();
         $routerDefault = $head
-            ? $response->getHeaderLine('Content-Length') === '9' && $response->getBody()->getSize() === 0
-            : (string) $response->getBody() === 'Not Found';
+            ? $response->getHeaderLine('Content-Length') === '9' && $body->getSize() === 0
+            : $body->isSeekable() && $body->getSize() === 9 && (string) $body === 'Not Found';
         if (!$routerDefault) {
             return $response;
         }

@@ -13,11 +13,119 @@ use GouveaTech\Mvc\Controller\ControllerResponder;
 use GouveaTech\Mvc\Provider\MvcServiceProvider;
 use GouveaTech\Mvc\Tests\Support\TemporaryDirectory;
 use GouveaTech\Mvc\View\MvcConfiguration;
+use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\StreamInterface;
 use RuntimeException;
+
+final class NonSeekableIntegrationStream implements StreamInterface
+{
+    private int $position = 0;
+
+    private bool $closed = false;
+
+    public function __construct(private readonly string $contents)
+    {
+    }
+
+    public function __toString(): string
+    {
+        try {
+            return $this->getContents();
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    public function close(): void
+    {
+        $this->closed = true;
+    }
+
+    public function detach(): mixed
+    {
+        $this->closed = true;
+        return null;
+    }
+
+    public function getSize(): ?int
+    {
+        return $this->closed ? null : strlen($this->contents);
+    }
+
+    public function tell(): int
+    {
+        $this->assertOpen();
+        return $this->position;
+    }
+
+    public function eof(): bool
+    {
+        return $this->closed || $this->position >= strlen($this->contents);
+    }
+
+    public function isSeekable(): bool
+    {
+        return false;
+    }
+
+    public function seek(int $offset, int $whence = SEEK_SET): void
+    {
+        throw new RuntimeException('This integration stream is not seekable.');
+    }
+
+    public function rewind(): void
+    {
+        throw new RuntimeException('This integration stream is not seekable.');
+    }
+
+    public function isWritable(): bool
+    {
+        return false;
+    }
+
+    public function write(string $string): int
+    {
+        throw new RuntimeException('This integration stream is not writable.');
+    }
+
+    public function isReadable(): bool
+    {
+        return !$this->closed;
+    }
+
+    public function read(int $length): string
+    {
+        $this->assertOpen();
+        if ($length < 0) {
+            throw new RuntimeException('Read length must not be negative.');
+        }
+
+        $chunk = substr($this->contents, $this->position, $length);
+        $this->position += strlen($chunk);
+        return $chunk;
+    }
+
+    public function getContents(): string
+    {
+        return $this->read(strlen($this->contents) - $this->position);
+    }
+
+    public function getMetadata(?string $key = null): mixed
+    {
+        $metadata = ['seekable' => false, 'mode' => 'r'];
+        return $key === null ? $metadata : ($metadata[$key] ?? null);
+    }
+
+    private function assertOpen(): void
+    {
+        if ($this->closed) {
+            throw new RuntimeException('The integration stream is closed.');
+        }
+    }
+}
 
 final class IntegrationProbeController
 {
@@ -69,11 +177,48 @@ final class IntegrationProbeController
     /** @param array<string, string> $parameters */
     public function textNotFound(ServerRequestInterface $request, array $parameters): ResponseInterface
     {
-        return $this->responder->html('This controller response is not the router default.', 404, [
+        return $this->plainTextNotFound('This controller response is not the router default.', 'request-404-text');
+    }
+
+    /** @param array<string, string> $parameters */
+    public function nonSeekableExactTextNotFound(ServerRequestInterface $request, array $parameters): ResponseInterface
+    {
+        return $this->nonSeekableNotFound('Not Found', 'request-404-non-seekable-exact');
+    }
+
+    /** @param array<string, string> $parameters */
+    public function nonSeekableNineByteTextNotFound(ServerRequestInterface $request, array $parameters): ResponseInterface
+    {
+        return $this->nonSeekableNotFound('Not found', 'request-404-non-seekable-nine');
+    }
+
+    /** @param array<string, string> $parameters */
+    public function seekableConsumedNotFound(ServerRequestInterface $request, array $parameters): ResponseInterface
+    {
+        $response = $this->plainTextNotFound('Previously consumed custom response body.', 'request-404-seekable-consumed');
+        $response->getBody()->read(4);
+        return $response;
+    }
+
+    /** @param array<string, string> $parameters */
+    public function seekableCustomTextNotFound(ServerRequestInterface $request, array $parameters): ResponseInterface
+    {
+        return $this->plainTextNotFound('This seekable custom response must remain untouched.', 'request-404-seekable-custom');
+    }
+
+    private function plainTextNotFound(string $body, string $requestId): ResponseInterface
+    {
+        return $this->responder->html($body, 404, [
             'Content-Type' => 'text/plain; charset=utf-8',
             'Cache-Control' => 'no-store',
-            'X-Request-Id' => 'request-404-text',
+            'X-Request-Id' => $requestId,
         ]);
+    }
+
+    private function nonSeekableNotFound(string $body, string $requestId): ResponseInterface
+    {
+        return $this->plainTextNotFound($body, $requestId)
+            ->withBody(new NonSeekableIntegrationStream($body));
     }
 
     /** @param array<string, string> $parameters */
@@ -233,6 +378,77 @@ PHP);
         }
     }
 
+    public function testNonSeekableText404MatchingRouterBodyIsNotConsumedOrReplaced(): void
+    {
+        [$application, $httpProvider, $factory] = $this->bootApplication();
+
+        try {
+            $response = $this->request($httpProvider, $factory, 'GET', '/non-seekable/exact');
+
+            self::assertSame(404, $response->getStatusCode());
+            self::assertFalse($response->getBody()->isSeekable());
+            self::assertSame('text/plain; charset=utf-8', $response->getHeaderLine('Content-Type'));
+            self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+            self::assertSame('request-404-non-seekable-exact', $response->getHeaderLine('X-Request-Id'));
+            self::assertSame('Not Found', $this->body($response));
+        } finally {
+            $this->shutdown($application);
+        }
+    }
+
+    public function testNonSeekableNineByteText404RetainsItsBodyAndHeaders(): void
+    {
+        [$application, $httpProvider, $factory] = $this->bootApplication();
+
+        try {
+            $response = $this->request($httpProvider, $factory, 'GET', '/non-seekable/nine');
+
+            self::assertSame(404, $response->getStatusCode());
+            self::assertFalse($response->getBody()->isSeekable());
+            self::assertSame('text/plain; charset=utf-8', $response->getHeaderLine('Content-Type'));
+            self::assertSame('9', $response->getHeaderLine('Content-Length'));
+            self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+            self::assertSame('request-404-non-seekable-nine', $response->getHeaderLine('X-Request-Id'));
+            self::assertSame('Not found', $this->body($response));
+        } finally {
+            $this->shutdown($application);
+        }
+    }
+
+    public function testPreviouslyConsumedSeekable404StreamRemainsReadable(): void
+    {
+        [$application, $httpProvider, $factory] = $this->bootApplication();
+
+        try {
+            $response = $this->request($httpProvider, $factory, 'GET', '/seekable/consumed');
+
+            self::assertSame(404, $response->getStatusCode());
+            self::assertTrue($response->getBody()->isSeekable());
+            self::assertSame(4, $response->getBody()->tell());
+            self::assertSame('request-404-seekable-consumed', $response->getHeaderLine('X-Request-Id'));
+            self::assertSame('Previously consumed custom response body.', $this->body($response));
+        } finally {
+            $this->shutdown($application);
+        }
+    }
+
+    public function testSeekableCustomText404DoesNotGetConsumedByClassification(): void
+    {
+        [$application, $httpProvider, $factory] = $this->bootApplication();
+
+        try {
+            $response = $this->request($httpProvider, $factory, 'GET', '/seekable/custom');
+
+            self::assertSame(404, $response->getStatusCode());
+            self::assertTrue($response->getBody()->isSeekable());
+            self::assertSame(0, $response->getBody()->tell());
+            self::assertSame('request-404-seekable-custom', $response->getHeaderLine('X-Request-Id'));
+            self::assertSame('This seekable custom response must remain untouched.', $this->body($response));
+        } finally {
+            $this->shutdown($application);
+        }
+    }
+
     public function testHeadController404PreservesItsHeadersAndEmptyBody(): void
     {
         [$application, $httpProvider, $factory] = $this->bootApplication();
@@ -298,6 +514,10 @@ PHP);
                 $router->get('/view-not-found', new ControllerAction(IntegrationProbeController::class, 'viewNotFound'));
                 $router->get('/empty-not-found', new ControllerAction(IntegrationProbeController::class, 'emptyNotFound'));
                 $router->get('/text-not-found', new ControllerAction(IntegrationProbeController::class, 'textNotFound'));
+                $router->get('/non-seekable/exact', new ControllerAction(IntegrationProbeController::class, 'nonSeekableExactTextNotFound'));
+                $router->get('/non-seekable/nine', new ControllerAction(IntegrationProbeController::class, 'nonSeekableNineByteTextNotFound'));
+                $router->get('/seekable/consumed', new ControllerAction(IntegrationProbeController::class, 'seekableConsumedNotFound'));
+                $router->get('/seekable/custom', new ControllerAction(IntegrationProbeController::class, 'seekableCustomTextNotFound'));
                 $router->get('/head-not-found', new ControllerAction(IntegrationProbeController::class, 'headNotFound'));
                 $router->get('/failure', new ControllerAction(IntegrationProbeController::class, 'failure'));
             },
@@ -339,7 +559,11 @@ PHP);
 
     private function body(ResponseInterface $response): string
     {
-        $response->getBody()->rewind();
-        return $response->getBody()->getContents();
+        $body = $response->getBody();
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        return $body->getContents();
     }
 }

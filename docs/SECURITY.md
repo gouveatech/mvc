@@ -40,7 +40,9 @@ PHP output buffers are process-global. The renderer rejects overlapping work fro
 
 ## Configured not-found view
 
-The configured `notFoundView` recognizes the HTTP router's current default response by its 404 status, exact `text/plain; charset=utf-8` content type, and `Not Found` body (or the corresponding empty `HEAD` body and length). HTTP 0.1.0 has no explicit route-miss marker. A controller that deliberately returns that exact signature is indistinguishable and can receive the configured view. A future HTTP contract could expose an explicit route-miss signal; MVC does not add one.
+The configured `notFoundView` recognizes the HTTP router's current default response by its 404 status, exact `text/plain; charset=utf-8` content type, and, for a seekable `GET` body of nine bytes, the `Not Found` text. It does not convert a non-seekable body to a string. HTTP 0.1.0 has no explicit route-miss marker, so a controller that deliberately returns the same `GET` signature is indistinguishable and can receive the configured view, including loss of its additional headers.
+
+For `HEAD`, the router has already removed the body when MVC sees the response, leaving the content type and `Content-Length: 9` as its identifying details. A custom `HEAD` 404 with those same details can therefore also be mistaken for a route miss, regardless of the original nine-byte body. Headers added to the router's response by a later middleware may not be copied to the configured view response. These are limitations of the HTTP 0.1.0 contract; a future explicit route-miss signal could remove the ambiguity, but MVC does not add one.
 
 The configured view name is not resolved at application boot. If it does not exist, handling a route miss raises a rendering failure and HTTP returns its generic 500 response. Configure and verify the view as part of application setup.
 
