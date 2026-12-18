@@ -44,6 +44,8 @@ The configured `notFoundView` recognizes the HTTP router's current default respo
 
 For `HEAD`, the router has already removed the body when MVC sees the response, leaving the content type and `Content-Length: 9` as its identifying details. A custom `HEAD` 404 with those same details can therefore also be mistaken for a route miss, regardless of the original nine-byte body. Headers added to the router's response by a later middleware may not be copied to the configured view response. These are limitations of the HTTP 0.1.0 contract; a future explicit route-miss signal could remove the ambiguity, but MVC does not add one.
 
+For a non-`HEAD` 404 with the matching content type, the middleware converts a seekable body of exactly nine bytes to a string for comparison. This can leave the stream cursor at the end even when the text differs from `Not Found` (O1). HTTP rewinds seekable bodies before emitting the response, so the emitted body remains intact. Application code that reads the body before emission must rewind it first.
+
 The configured view name is not resolved at application boot. If it does not exist, handling a route miss raises a rendering failure and HTTP returns its generic 500 response. Configure and verify the view as part of application setup.
 
 The web example sets `display_errors=0` in its own entry point and logs failures through its local error handler. This is local to the example request; configure production PHP error display and private logging in the application rather than changing global PHP or XAMPP settings.

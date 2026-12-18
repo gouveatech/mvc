@@ -1,6 +1,6 @@
 # GouveaTech MVC
 
-PHP-native MVC and trusted-template rendering infrastructure for applications built with the GouveaTech Framework. The initial package targets PHP 8.1 through 8.5 and a first public version of `0.1.0`; that version is not published yet.
+PHP-native MVC and trusted-template rendering infrastructure for applications built with the GouveaTech Framework. The first stable release is `v0.1.0`, supporting PHP 8.1 through 8.5.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ PHP-native MVC and trusted-template rendering infrastructure for applications bu
 
 ## Installation
 
-After the first release is published, install the package with Composer:
+Install the stable release from Packagist with Composer:
 
 ```sh
 composer require gouveatech/mvc:^0.1.0
@@ -137,6 +137,7 @@ Partials receive only the data passed to `partial()`. Layouts can read page sect
 - Templates must not manipulate PHP output buffers directly. The renderer detects changes observable in the output-buffer stack, but same-level operations such as `ob_clean()` or closing and reopening a buffer can hide changes. PHP restrictions on non-removable buffers also limit cleanup.
 - `text()` and `attribute()` escape scalar values for quoted HTML text and attribute contexts. `urlAttribute()` validates a URL before attribute escaping. `javascriptData()` encodes data for an appropriate JavaScript value position; it is not a sanitizer for JavaScript source or HTML attributes. For JSON in an HTML attribute, compose `attribute(javascriptData($value))`. JSON interpreted as a JavaScript object literal has special `__proto__` behavior; do not treat this helper as a universal serializer for attacker-controlled object keys.
 - The configured `notFoundView` recognizes the HTTP router's current `text/plain; charset=utf-8` 404 signature. HTTP 0.1.0 has no explicit route-miss marker: an identical controller 404 can be replaced, including its extra headers. For `HEAD`, any matching 404 with an empty body and `Content-Length: 9` can be mistaken for a route miss. Headers added to the router response by later middleware may not survive replacement. A missing configured view is not checked at boot and can turn a route miss into a generic 500 response.
+- For a non-`HEAD` 404 with that exact content type, checking a seekable body of exactly nine bytes can leave its cursor at the end, even when its text does not match `Not Found` (O1). HTTP rewinds seekable response bodies before emission. Application code that reads such a body with `getContents()` before emission must rewind it first.
 - `ControllerResponder` passes response creation to HTTP. HTTP's request routing, error handling, and response-emission limitations remain in force.
 - No database, persistence, authentication, authorization, sessions, CSRF handling, form submission, CMS, administrative UI, or JavaScript framework is included.
 
@@ -149,6 +150,7 @@ composer install
 composer check
 composer validate --strict
 composer audit --locked
+php scripts/check-readme-quick-start.php
 ```
 
 `composer check` runs metadata validation, PHP lint, PHPUnit, maximum-level PHPStan, the locked Composer audit, the executable example, and real requests through PHP's built-in SAPI. The GitHub Actions workflow covers PHP 8.1 through 8.5 on Ubuntu and Windows and audits source text and Git metadata.

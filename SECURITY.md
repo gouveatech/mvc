@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are currently handled for the latest published release. Before the first release, report issues against the current `main` branch.
+Security fixes are handled for the latest stable release, starting with `v0.1.0`.
 
 ## Reporting a vulnerability
 
