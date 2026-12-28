@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5b01684c2cafc1f3da415271f505de3d",
+    "content-hash": "6d056a775889b0abe108f46e74e08aff",
     "packages": [
         {
             "name": "gouveatech/core",
-            "version": "v0.1.0",
+            "version": "v0.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/gouveatech/core.git",
-                "reference": "e03116a64232126ba6fedffca6709a9e9142c47c"
+                "reference": "131ffa7976196af45c3d371f178bfb525f95773a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gouveatech/core/zipball/e03116a64232126ba6fedffca6709a9e9142c47c",
-                "reference": "e03116a64232126ba6fedffca6709a9e9142c47c",
+                "url": "https://api.github.com/repos/gouveatech/core/zipball/131ffa7976196af45c3d371f178bfb525f95773a",
+                "reference": "131ffa7976196af45c3d371f178bfb525f95773a",
                 "shasum": ""
             },
             "require": {
@@ -39,7 +39,7 @@
             },
             "notification-url": "https://packagist.org/downloads/",
             "license": [
-                "MIT"
+                "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)"
             ],
             "authors": [
                 {
@@ -61,24 +61,24 @@
                 "security": "https://github.com/gouveatech/core/security/policy",
                 "source": "https://github.com/gouveatech/core"
             },
-            "time": "2026-12-17T14:30:44+00:00"
+            "time": "2026-12-28T01:25:22+00:00"
         },
         {
             "name": "gouveatech/http",
-            "version": "v0.1.0",
+            "version": "v0.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/gouveatech/http.git",
-                "reference": "caa27f3def185970f5f816efff54e8eaab0c6091"
+                "reference": "af59a392b63d177a55a2efb6113eadfb9006ed13"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gouveatech/http/zipball/caa27f3def185970f5f816efff54e8eaab0c6091",
-                "reference": "caa27f3def185970f5f816efff54e8eaab0c6091",
+                "url": "https://api.github.com/repos/gouveatech/http/zipball/af59a392b63d177a55a2efb6113eadfb9006ed13",
+                "reference": "af59a392b63d177a55a2efb6113eadfb9006ed13",
                 "shasum": ""
             },
             "require": {
-                "gouveatech/core": "^0.1.0",
+                "gouveatech/core": "^0.2.1",
                 "nyholm/psr7": "^1.8.2",
                 "nyholm/psr7-server": "^1.1",
                 "php": ">=8.1 <8.6",
@@ -100,7 +100,7 @@
             },
             "notification-url": "https://packagist.org/downloads/",
             "license": [
-                "MIT"
+                "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)"
             ],
             "authors": [
                 {
@@ -124,7 +124,7 @@
                 "security": "https://github.com/gouveatech/http/security/policy",
                 "source": "https://github.com/gouveatech/http"
             },
-            "time": "2026-12-17T18:55:05+00:00"
+            "time": "2026-12-28T01:48:56+00:00"
         },
         {
             "name": "nyholm/psr7",

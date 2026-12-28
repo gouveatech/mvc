@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented here.
 
+## 0.2.0 — 2026-12-28
+
+### Changed
+
+- The license is now source-available under MIT + Commons Clause 1.0 + GouveaTech Commercial Integration and Attribution Addendum 1.0. The published `v0.1.0` release remains under its original MIT terms.
+- Updated the supported Core and HTTP dependencies to the public `^0.2.0` series. Runtime APIs and behavior are unchanged.
+
 ## 0.1.0 - 2026-12-17
 
 - First stable public release of `gouveatech/mvc`.
